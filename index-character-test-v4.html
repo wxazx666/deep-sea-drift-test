@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#77b7d2">
+<title>深海漂流：最后的幸存者 · v4</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#77b7d2;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}
+  #gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;outline:none;touch-action:none;}
+  #hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45);}
+  #fps{position:absolute;right:12px;top:10px;font-size:12px;opacity:.78;font-variant-numeric:tabular-nums;}
+  #hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:12px;opacity:.85;text-align:center;white-space:nowrap;pointer-events:none;transition:opacity .8s ease;}
+  #dbgBtn{position:absolute;right:10px;top:32px;pointer-events:auto;background:rgba(0,0,0,.28);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:8px;padding:5px 8px;font-size:11px;}
+  #diag{display:none;position:absolute;left:10px;top:10px;max-width:calc(100vw - 120px);background:rgba(0,0,0,.56);border-radius:8px;padding:8px 10px;font-size:10px;line-height:1.45;white-space:pre-wrap;word-break:break-all;}
+  #diagDyn{margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.2);}
+  #joy{display:none;position:fixed;left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.38);box-shadow:inset 0 0 18px rgba(0,0,0,.12);pointer-events:none;z-index:5;}
+  #joyBase{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(255,255,255,.28);border:1px solid rgba(255,255,255,.5);}
+  #joyKnob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.85),rgba(255,255,255,.3) 65%);border:1px solid rgba(255,255,255,.65);box-shadow:0 2px 8px rgba(0,0,0,.35);}
+  #boot{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:linear-gradient(180deg,#0b3f66 0%,#0f6a8f 55%,#2496ad 100%);color:#fff;text-align:center;transition:opacity .4s ease;}
+  #boot h1{margin:0;font-size:22px;letter-spacing:1px;font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,.35);}
+  #bootSub{font-size:13px;line-height:1.7;opacity:.92;max-width:420px;}
+  #bar{width:min(270px,72vw);height:7px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden;}
+  #fill{width:0%;height:100%;border-radius:99px;background:linear-gradient(90deg,#8fe6ff,#fff);transition:width .25s ease;}
+  #err{display:none;position:fixed;inset:0;z-index:30;background:rgba(3,18,30,.94);color:#ffd8d8;padding:24px;box-sizing:border-box;font-size:14px;line-height:1.7;white-space:pre-wrap;overflow:auto;}
+  #errMsg{margin-bottom:16px;}
+  #retryBtn{pointer-events:auto;background:#1a7fa2;color:#fff;border:0;border-radius:10px;padding:12px 22px;font-size:15px;}
+  #rot{display:none;position:fixed;inset:0;z-index:40;background:rgba(2,20,30,.94);color:#fff;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:16px;line-height:1.6;}
+  @media (orientation:portrait) and (max-width:900px){ #rot{display:flex;} }
+  #tzone{display:none;position:fixed;left:8px;top:8px;z-index:60;background:rgba(0,0,0,.65);padding:10px;width:120px;min-height:120px;color:#fff;font-size:11px;border:1px solid #fff;}
+
+  /* v4 资源 HUD 与收集提示 */
+  #stockHud{
+    position:absolute;
+    left:50%;
+    top:10px;
+    transform:translateX(-50%);
+    display:flex;
+    gap:6px;
+    font-size:12px;
+    line-height:1;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+    pointer-events:none;
+  }
+  .stockChip{
+    background:rgba(0,0,0,.32);
+    border:1px solid rgba(255,255,255,.24);
+    border-radius:999px;
+    padding:5px 8px;
+  }
+  .stockChip b{font-weight:700;color:#fff4b0;}
+  #toast{
+    position:absolute;
+    left:50%;
+    top:50px;
+    transform:translateX(-50%);
+    padding:6px 12px;
+    border-radius:999px;
+    background:rgba(0,0,0,.48);
+    font-size:12px;
+    opacity:0;
+    transition:opacity .2s ease;
+    pointer-events:none;
+  }
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="-1"></canvas>
+
+<div id="boot">
+  <h1>深海漂流：最后的幸存者</h1>
+  <div id="bootSub">正在加载 3D 引擎…</div>
+  <div id="bar"><div id="fill"></div></div>
+</div>
+
+<div id="err">
+  <div id="errMsg"></div>
+  <button id="retryBtn">重新加载</button>
+</div>
+
+<div id="rot">请把手机横屏，才能正常游玩<br><small style="opacity:.7">（竖屏仅用于调试）</small></div>
+
+<div id="hud">
+  <div id="fps">-- FPS</div>
+  <div id="stockHud">
+    <span class="stockChip">木板 <b id="stockPlank">0</b></span>
+    <span class="stockChip">塑料 <b id="stockPlastic">0</b></span>
+    <span class="stockChip">绳子 <b id="stockRope">0</b></span>
+    <span class="stockChip">树叶 <b id="stockLeaf">0</b></span>
+  </div>
+  <div id="toast"></div>
+  <button id="dbgBtn" data-ui>调试</button>
+  <div id="hint">左下摇杆移动 · 右上拖动转视角 · 靠近漂浮物自动收集</div>
+  <div id="diag" data-ui>
+    <div id="diagBody"></div>
+    <div id="diagDyn"></div>
+  </div>
+  <div id="tzone" data-ui>触控测试</div>
+</div>
+
+<div id="joy" data-ui>
+  <div id="joyBase"></div>
+  <div id="joyKnob"></div>
+</div>
+
+<script>
+(function () {
+  var boot = document.getElementById('boot');
+  var sub = document.getElementById('bootSub');
+  var fill = document.getElementById('fill');
+  var err = document.getElementById('err');
+  var errMsg = document.getElementById('errMsg');
+  var retry = document.getElementById('retryBtn');
+  var timer = null;
+
+  window.__BOOT = window.__BOOT || { started: false, failed: false };
+
+  window.__bootProgress = function (p, text) {
+    if (window.__BOOT.failed) return;
+    fill.style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%';
+    if (text) sub.textContent = text;
+  };
+
+  window.__bootFail = function (msg) {
+    if (window.__BOOT.failed) return false;
+    window.__BOOT.failed = true;
+    if (timer) { clearTimeout(timer); timer = null; }
+    boot.style.display = 'none';
+    err.style.display = 'block';
+    errMsg.textContent = msg || '启动失败';
+    return true;
+  };
+
+  window.__bootOk = function () {
+    if (window.__BOOT.failed) return false;
+    if (timer) { clearTimeout(timer); timer = null; }
+    boot.style.opacity = '0';
+    setTimeout(function () { boot.style.display = 'none'; }, 420);
+    return true;
+  };
+
+  retry.addEventListener('click', function () { location.reload(); });
+
+  window.addEventListener('error', function (e) {
+    if (window.__BOOT && !window.__BOOT.started) {
+      window.__bootFail('页面脚本错误：' + (e.message || 'unknown'));
+    }
+  });
+
+  timer = setTimeout(function () {
+    window.__bootFail('启动超时：请确认网络能访问 three.js CDN，或稍后重试。');
+  }, 12000);
+})();
+</script>
+
+<script type="module">
+(async function () {
+  const EXPECT = '161';
+  const CDNS = [
+    'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js',
+    'https://unpkg.com/three@0.161.0/build/three.module.js',
+    'https://esm.sh/three@0.161.0'
+  ];
+
+  function importWithTimeout(url, ms) {
+    return new Promise(function (resolve, reject) {
+      let settled = false;
+      const timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        reject(new Error('timeout: ' + url));
+      }, ms);
+
+      import(url).then(function (mod) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(mod);
+      }, function (err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  const B = window.__BOOT;
+  if (!B || B.failed) return;
+
+  function startGame(THREE, SRC) {
+    if (B.started || B.failed) return;
+    B.started = true;
+
+    const canvas = document.getElementById('gl');
+    const renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(baseDpr);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setClearColor(0x123f58, 1);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xb9dbe8, 0.0075);
+
+    const camera = new THREE.PerspectiveCamera(
+      58,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      300
+    );
+    camera.position.set(0, 2.6, 6.2);
+
+    const clamp = function (v, a, b) {
+      return Math.max(a, Math.min(b, v));
+    };
+    const smoothstep = function (a, b, x) {
+      const t = clamp((x - a) / (b - a), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    /* ---------------- 天空 / 太阳 / 光照 ---------------- */
+    const sunDir = new THREE.Vector3(0.42, 0.48, 0.62).normalize();
+
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uSunDir: { value: sunDir.clone() }
+      },
+      vertexShader: [
+        'varying vec3 vWorld;',
+        'void main() {',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorld = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uSunDir;',
+        'varying vec3 vWorld;',
+        'void main() {',
+        '  vec3 d = normalize(vWorld - cameraPosition);',
+        '  float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);',
+        '  vec3 top = vec3(0.05, 0.20, 0.44);',
+        '  vec3 mid = vec3(0.27, 0.56, 0.78);',
+        '  vec3 bot = vec3(0.78, 0.88, 0.94);',
+        '  vec3 col = mix(bot, mid, smoothstep(0.0, 0.5, h));',
+        '  col = mix(col, top, smoothstep(0.5, 1.0, h));',
+        '  float sd = max(dot(d, normalize(uSunDir)), 0.0);',
+        '  col += vec3(1.0, 0.78, 0.50) * pow(sd, 600.0) * 1.35;',
+        '  col += vec3(1.0, 0.58, 0.32) * pow(sd, 24.0) * 0.20;',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '  #include <tonemapping_fragment>',
+        '  #include <colorspace_fragment>',
+        '}'
+      ].join('\n')
+    });
+
+    const skyMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(180, 32, 18),
+      skyMat
+    );
+    skyMesh.frustumCulled = false;
+    scene.add(skyMesh);
+
+    const hemi = new THREE.HemisphereLight(0xd8f1ff, 0x245568, 1.05);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xfff1d2, 2.05);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -7;
+    sun.shadow.camera.right = 7;
+    sun.shadow.camera.top = 7;
+    sun.shadow.camera.bottom = -7;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 60;
+    sun.shadow.bias = -0.0004;
+    scene.add(sun);
+    scene.add(sun.target);
+
+    /* ---------------- 海浪：JS 采样与 GLSL 完全同式 ---------------- */
+    function sampleWave(x, z, t) {
+      const d1 = Math.sin(x * 0.42 + t * 0.78) * 0.25;
+      const d2 = Math.sin(z * 0.37 + Math.sin(x * 0.17) * 0.8 - t * 0.61) * 0.17;
+      const d3 = Math.sin((x + z) * 0.19 + t * 0.42) * 0.12;
+      const d4 = Math.sin((x - z) * 0.64 - t * 1.05) * 0.045;
+      return d1 + d2 + d3 + d4;
+    }
+
+    const oceanMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: sunDir.clone() }
+      },
+      side: THREE.DoubleSide,
+      vertexShader: [
+        'uniform float uTime;',
+        'varying vec3 vWorld;',
+        'varying float vH;',
+        'float waveH(vec2 p, float t) {',
+        '  float d1 = sin(p.x * 0.42 + t * 0.78) * 0.25;',
+        '  float d2 = sin(p.y * 0.37 + sin(p.x * 0.17) * 0.8 - t * 0.61) * 0.17;',
+        '  float d3 = sin((p.x + p.y) * 0.19 + t * 0.42) * 0.12;',
+        '  float d4 = sin((p.x - p.y) * 0.64 - t * 1.05) * 0.045;',
+        '  return d1 + d2 + d3 + d4;',
+        '}',
+        'void main() {',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  float h = waveH(wp.xz, uTime);',
+        '  wp.y += h;',
+        '  vWorld = wp.xyz;',
+        '  vH = h;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uSunDir;',
+        'varying vec3 vWorld;',
+        'varying float vH;',
+        'void main() {',
+        '  vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));',
+        '  if (n.y < 0.0) n = -n;',
+        '  vec3 viewDir = normalize(cameraPosition - vWorld);',
+        '  float fres = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);',
+        '  vec3 deep = vec3(0.015, 0.22, 0.34);',
+        '  vec3 shallow = vec3(0.05, 0.52, 0.65);',
+        '  vec3 col = mix(deep, shallow, clamp(vH * 1.1 + 0.35, 0.0, 1.0));',
+        '  col = mix(col, vec3(0.72, 0.88, 0.95), fres * 0.72);',
+        '  vec3 hv = normalize(normalize(uSunDir) + viewDir);',
+        '  float spec = pow(max(dot(n, hv), 0.0), 160.0);',
+        '  col += vec3(1.0, 0.78, 0.46) * spec * 0.8;',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '  #include <tonemapping_fragment>',
+        '  #include <colorspace_fragment>',
+        '}'
+      ].join('\n')
+    });
+
+    const oceanGeo = new THREE.PlaneGeometry(220, 220, 128, 128);
+    oceanGeo.rotateX(-Math.PI / 2);
+    const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+    oceanMesh.frustumCulled = false;
+    scene.add(oceanMesh);
+
+    /* ---------------- 云 ---------------- */
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 1,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false
+    });
+    const cloudGeo = new THREE.SphereGeometry(1, 8, 6);
+
+    for (let i = 0; i < 24; i++) {
+      const g = new THREE.Group();
+      const count = 3 + Math.floor(Math.random() * 3);
+      for (let j = 0; j < count; j++) {
+        const puff = new THREE.Mesh(cloudGeo, cloudMat);
+        puff.scale.set(
+          2.4 + Math.random() * 2.4,
+          1.0 + Math.random() * 0.7,
+          1.4 + Math.random() * 1.3
+        );
+        puff.position.set(
+          (Math.random() - 0.5) * 4.5,
+          (Math.random() - 0.5) * 0.6,
+          (Math.random() - 0.5) * 2.0
+        );
+        g.add(puff);
+      }
+      g.position.set(
+        (Math.random() - 0.5) * 380,
+        34 + Math.random() * 30,
+        (Math.random() - 0.5) * 300 - 60
+      );
+      g.scale.setScalar(0.8 + Math.random() * 1.7);
+      scene.add(g);
+      clouds.push(g);
+    }
+
+    /* ---------------- 木筏甲板 ---------------- */
+    const RAFT_HALF = 3.1;
+    const RAFT_THICK = 0.26;
+    const raft = new THREE.Group();
+    raft.position.set(0, 0.10, 0);
+    scene.add(raft);
+
+    function makeWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#8e5f35';
+      g.fillRect(0, 0, 256, 256);
+
+      for (let i = 0; i < 42; i++) {
+        g.strokeStyle = 'rgba(65,38,18,' + (0.08 + Math.random() * 0.16) + ')';
+        g.lineWidth = 1 + Math.random() * 2;
+        g.beginPath();
+        const y = Math.random() * 256;
+        g.moveTo(0, y);
+        g.bezierCurveTo(80, y + Math.random() * 8 - 4, 170, y + Math.random() * 8 - 4, 256, y);
+        g.stroke();
+      }
+
+      for (let i = 0; i < 12; i++) {
+        g.fillStyle = 'rgba(50,28,12,.18)';
+        g.beginPath();
+        g.ellipse(
+          Math.random() * 256,
+          Math.random() * 256,
+          4 + Math.random() * 10,
+          2 + Math.random() * 5,
+          Math.random() * Math.PI,
+          0,
+          Math.PI * 2
+        );
+        g.fill();
+      }
+
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      return t;
+    }
+
+    const woodTex = makeWoodTexture();
+
+    for (let i = 0; i < 10; i++) {
+      const w = (RAFT_HALF * 2) / 10;
+            const geo = new THREE.BoxGeometry(w - 0.025, RAFT_THICK, RAFT_HALF * 2);
+      const mat = new THREE.MeshStandardMaterial({
+        map: woodTex,
+        color: new THREE.Color().setHSL(0.075, 0.42, 0.42 + Math.random() * 0.05),
+        roughness: 0.94,
+        metalness: 0.0
+      });
+      const tile = new THREE.Mesh(geo, mat);
+      tile.position.set(-RAFT_HALF + w * (i + 0.5), 0, 0);
+      tile.castShadow = true;
+      tile.receiveShadow = true;
+      raft.add(tile);
+    }
+
+    const ropeMat = new THREE.MeshStandardMaterial({
+      color: 0xb59b6a,
+      roughness: 0.95,
+      metalness: 0
+    });
+
+    for (let i = -1; i <= 1; i++) {
+      const rope = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, RAFT_HALF * 2, 8),
+        ropeMat
+      );
+      rope.rotation.z = Math.PI / 2;
+      rope.position.set(0, RAFT_THICK * 0.5 + 0.02, i * (RAFT_HALF * 0.68));
+      rope.castShadow = true;
+      raft.add(rope);
+    }
+
+    /* ================= 程序化人物（备用 / 首帧即有） ================= */
+    function createHuman() {
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: 0xd69a6d,
+        roughness: 0.82,
+        metalness: 0
+      });
+      const shirtMat = new THREE.MeshStandardMaterial({
+        color: 0x4f8f6a,
+        roughness: 0.92,
+        metalness: 0
+      });
+      const pantsMat = new THREE.MeshStandardMaterial({
+        color: 0x3c4f63,
+        roughness: 0.94,
+        metalness: 0
+      });
+      const shoeMat = new THREE.MeshStandardMaterial({
+        color: 0x33261d,
+        roughness: 0.96,
+        metalness: 0
+      });
+      const vestMat = new THREE.MeshStandardMaterial({
+        color: 0xe27a25,
+        roughness: 0.72,
+        metalness: 0
+      });
+      const packMat = new THREE.MeshStandardMaterial({
+        color: 0x5b3b24,
+        roughness: 0.92,
+        metalness: 0
+      });
+
+      const root = new THREE.Group();
+
+      const torso = new THREE.Group();
+      torso.position.y = 1.0;
+      root.add(torso);
+
+      const chest = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.23, 0.36, 4, 12),
+        shirtMat
+      );
+      chest.position.y = 0.29;
+      chest.castShadow = true;
+      torso.add(chest);
+
+      const vestProfile = [
+        new THREE.Vector2(0.205, -0.15),
+        new THREE.Vector2(0.250, -0.08),
+        new THREE.Vector2(0.250, 0.09),
+        new THREE.Vector2(0.205, 0.17)
+      ];
+      const vest = new THREE.Mesh(
+        new THREE.LatheGeometry(vestProfile, 24),
+        vestMat
+      );
+      vest.scale.set(1.0, 1.0, 0.66);
+      vest.position.y = 0.28;
+      vest.castShadow = true;
+      torso.add(vest);
+
+      const backpack = new THREE.Mesh(
+        new THREE.SphereGeometry(0.17, 16, 12),
+        packMat
+      );
+      backpack.scale.set(1.02, 1.35, 0.62);
+      backpack.position.set(0, 0.30, -0.24);
+      backpack.castShadow = true;
+      torso.add(backpack);
+
+      const head = new THREE.Group();
+      head.position.y = 0.81;
+      torso.add(head);
+
+      const skull = new THREE.Mesh(
+        new THREE.SphereGeometry(0.19, 16, 12),
+        skinMat
+      );
+      skull.scale.set(1.0, 1.12, 0.96);
+      skull.castShadow = true;
+      head.add(skull);
+
+      const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.196, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x2d2118, roughness: 0.96 })
+      );
+      hair.position.y = 0.02;
+      hair.castShadow = true;
+      head.add(hair);
+
+      function makeArm(sign) {
+        const arm = new THREE.Group();
+        arm.position.set(sign * 0.33, 0.46, 0);
+        torso.add(arm);
+
+        const upper = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.078, 0.28, 4, 8),
+          shirtMat
+        );
+        upper.position.y = -0.20;
+        upper.castShadow = true;
+        arm.add(upper);
+
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.39;
+        arm.add(elbow);
+
+        const lower = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.064, 0.25, 4, 8),
+          skinMat
+        );
+        lower.position.y = -0.17;
+        lower.castShadow = true;
+        elbow.add(lower);
+
+        const hand = new THREE.Mesh(
+          new THREE.SphereGeometry(0.075, 10, 8),
+          skinMat
+        );
+        hand.position.y = -0.35;
+        hand.castShadow = true;
+        elbow.add(hand);
+
+        return { arm: arm, elbow: elbow };
+      }
+
+      const armLData = makeArm(-1);
+      const armRData = makeArm(1);
+
+      function makeLeg(sign) {
+        const leg = new THREE.Group();
+        leg.position.set(sign * 0.14, 0.96, 0);
+        root.add(leg);
+
+        const upper = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.105, 0.30, 4, 8),
+          pantsMat
+        );
+        upper.position.y = -0.22;
+        upper.castShadow = true;
+        leg.add(upper);
+
+        const knee = new THREE.Group();
+        knee.position.y = -0.45;
+        leg.add(knee);
+
+        const lower = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.085, 0.27, 4, 8),
+          pantsMat
+        );
+        lower.position.y = -0.18;
+        lower.castShadow = true;
+        knee.add(lower);
+
+        const shoe = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.12, 0.32),
+          shoeMat
+        );
+        shoe.position.set(0, -0.39, 0.06);
+        shoe.castShadow = true;
+        knee.add(shoe);
+
+        return { leg: leg, knee: knee };
+      }
+
+      const legLData = makeLeg(-1);
+      const legRData = makeLeg(1);
+
+      raft.add(root);
+
+      return {
+        root: root,
+        torso: torso,
+        head: head,
+        armL: armLData.arm,
+        elbowL: armLData.elbow,
+        armR: armRData.arm,
+        elbowR: armRData.elbow,
+        legL: legLData.leg,
+        kneeL: legLData.knee,
+        legR: legRData.leg,
+        kneeR: legRData.knee
+      };
+    }
+
+    const human = createHuman();
+    human.root.position.set(0, 0, 0);
+    human.action = { name: null, time: 0, duration: 0 };
+    human.actionHooks = {};
+    human.rigged = false;
+    human.rig = null;
+
+    /* ================= v4：海上漂浮物、自动收集、资源 HUD ================= */
+    const inventory = { plank: 0, plastic: 0, rope: 0, leaf: 0 };
+    const debrisList = [];
+    const DEBRIS_LABEL = {
+      plank: '木板',
+      plastic: '塑料',
+      rope: '绳子',
+      leaf: '树叶'
+    };
+    const DEBRIS_COUNT = 12 + Math.floor(Math.random() * 7);
+    const DEBRIS_MIN_R = RAFT_HALF + 0.90;
+    const DEBRIS_MAX_R = RAFT_HALF + 1.55;
+    const DEBRIS_COLLECT_DIST = 2.2;
+
+    const stockEls = {
+      plank: document.getElementById('stockPlank'),
+      plastic: document.getElementById('stockPlastic'),
+      rope: document.getElementById('stockRope'),
+      leaf: document.getElementById('stockLeaf')
+    };
+    const toastEl = document.getElementById('toast');
+    let toastTimer = 0;
+
+    function updateStockHud() {
+      if (stockEls.plank) stockEls.plank.textContent = String(inventory.plank);
+      if (stockEls.plastic) stockEls.plastic.textContent = String(inventory.plastic);
+      if (stockEls.rope) stockEls.rope.textContent = String(inventory.rope);
+      if (stockEls.leaf) stockEls.leaf.textContent = String(inventory.leaf);
+    }
+
+    function showDebrisToast(text) {
+      if (!toastEl) return;
+      toastEl.textContent = text;
+      toastEl.style.opacity = '1';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toastEl.style.opacity = '0';
+        toastTimer = 0;
+      }, 1400);
+    }
+
+    function buildDebrisMesh(type) {
+      const g = new THREE.Group();
+      let lift = 0.03;
+
+      if (type === 'plank') {
+        const geo = new THREE.BoxGeometry(0.68, 0.08, 0.20);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x99683b,
+          roughness: 0.95,
+          metalness: 0
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        g.add(mesh);
+        lift = 0.03;
+      } else if (type === 'plastic') {
+        const geo = new THREE.CylinderGeometry(0.16, 0.16, 0.42, 10);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x2e86ab,
+          roughness: 0.55,
+          metalness: 0.02
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.z = Math.PI / 2;
+        g.add(mesh);
+        lift = 0.10;
+      } else if (type === 'rope') {
+        const geo = new THREE.TorusGeometry(0.18, 0.045, 6, 14);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xb79a63,
+          roughness: 0.95,
+          metalness: 0
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.x = -Math.PI / 2;
+        g.add(mesh);
+        lift = 0.05;
+      } else {
+        const geo = new THREE.CircleGeometry(0.24, 7);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x4d8b3a,
+          roughness: 0.9,
+          metalness: 0,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.x = -Math.PI / 2;
+        g.add(mesh);
+        lift = 0.025;
+      }
+
+      g.scale.setScalar(0.88 + Math.random() * 0.25);
+      g.traverse(function (o) {
+        if (o.isMesh) {
+          o.castShadow = false;
+          o.receiveShadow = false;
+          o.frustumCulled = true;
+        }
+      });
+
+      return { obj: g, lift: lift };
+    }
+
+    function randomDebrisSpot() {
+      for (let i = 0; i < 30; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = DEBRIS_MIN_R +
+          Math.random() * (DEBRIS_MAX_R - DEBRIS_MIN_R);
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+
+        // 确保不在木筏甲板范围内
+        if (Math.abs(x) > RAFT_HALF + 0.45 ||
+            Math.abs(z) > RAFT_HALF + 0.45) {
+          return { x: x, z: z };
+        }
+      }
+
+      // 极端情况的稳定回退点：木筏右侧外海
+      return {
+        x: RAFT_HALF + 0.95,
+        z: (Math.random() * 2 - 1) * RAFT_HALF
+      };
+    }
+
+    function spawnDebris() {
+      const types = ['plank', 'plastic', 'rope', 'leaf'];
+
+      for (let i = 0; i < DEBRIS_COUNT; i++) {
+        const type = types[i % types.length];
+        const spot = randomDebrisSpot();
+        const built = buildDebrisMesh(type);
+        const obj = built.obj;
+
+        obj.position.set(
+          spot.x,
+          sampleWave(spot.x, spot.z, 0) + built.lift,
+          spot.z
+        );
+        obj.rotation.y = Math.random() * Math.PI * 2;
+        scene.add(obj);
+
+        debrisList.push({
+          obj: obj,
+          type: type,
+          x: spot.x,
+          z: spot.z,
+          lift: built.lift,
+          phase: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.12
+        });
+      }
+    }
+
+    function disposeDebrisObject(obj) {
+      obj.traverse(function (o) {
+        if (!o.isMesh) return;
+
+        if (o.geometry) o.geometry.dispose();
+
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (let i = 0; i < mats.length; i++) {
+          const m = mats[i];
+          if (!m) continue;
+          if (m.map && m.map.isTexture) m.map.dispose();
+          m.dispose();
+        }
+      });
+    }
+
+    function collectDebris(index) {
+      const d = debrisList[index];
+      if (!d) return;
+
+      scene.remove(d.obj);
+      disposeDebrisObject(d.obj);
+
+      debrisList.splice(index, 1);
+      inventory[d.type] += 1;
+      updateStockHud();
+      showDebrisToast('收集到 ' + DEBRIS_LABEL[d.type] + ' +1');
+    }
+
+    function updateFloatingDebris(dt, t) {
+      for (let i = debrisList.length - 1; i >= 0; i--) {
+        const d = debrisList[i];
+
+        const targetY = sampleWave(d.x, d.z, t) + d.lift;
+        d.obj.position.y += (targetY - d.obj.position.y) *
+          Math.min(1, dt * 6);
+
+        d.obj.rotation.x = Math.sin(t * 0.9 + d.phase) * 0.16;
+        d.obj.rotation.z = Math.cos(t * 0.8 + d.phase * 1.3) * 0.14;
+        d.obj.rotation.y += d.spin * dt;
+
+        const dx = human.root.position.x - d.x;
+        const dz = human.root.position.z - d.z;
+
+        if (dx * dx + dz * dz <
+            DEBRIS_COLLECT_DIST * DEBRIS_COLLECT_DIST) {
+          collectDebris(i);
+        }
+      }
+    }
+
+    spawnDebris();
+    updateStockHud();
+
+    /* ================= 第二次人物升级：GLB 骨骼角色 ================= */
+    const RIGGED_GLB_URLS = [
+      'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r161/examples/models/gltf/Soldier.glb',
+      'https://threejs.org/examples/models/gltf/Soldier.glb'
+    ];
+    const RIGGED_LOADER_URLS = [
+      'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js/+esm',
+      'https://esm.sh/three@0.161.0/examples/jsm/loaders/GLTFLoader.js'
+    ];
+    const RIGGED_TARGET_HEIGHT = 1.82;
+    const RIGGED_YAW_OFFSET = 0;
+    let rigLoadStarted = false;
+
+    function disposeProceduralHero(obj) {
+      const goneGeo = new Set();
+      const goneMat = new Set();
+      obj.traverse(function (o) {
+        if (!o.isMesh) return;
+        if (o.geometry && !goneGeo.has(o.geometry)) {
+          goneGeo.add(o.geometry);
+          o.geometry.dispose();
+        }
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (let i = 0; i < mats.length; i++) {
+          const m = mats[i];
+          if (!m || goneMat.has(m)) continue;
+          goneMat.add(m);
+          if (m.map) m.map.dispose();
+          m.dispose();
+        }
+      });
+    }
+
+    function pickClip(clips, re, fallbackIndex) {
+      for (let i = 0; i < clips.length; i++) {
+        if (re.test(clips[i].name || '')) return clips[i];
+      }
+      return clips[fallbackIndex] || clips[0] || null;
+    }
+
+    // 仅在 GLB 校验失败时调用：释放尚未接入场景的模型资源
+    function disposeRejectedRiggedModel(root) {
+      const goneGeo = new Set();
+      const goneMat = new Set();
+      const goneTex = new Set();
+
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+
+        if (o.geometry && !goneGeo.has(o.geometry)) {
+          goneGeo.add(o.geometry);
+          o.geometry.dispose();
+        }
+
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (let i = 0; i < mats.length; i++) {
+          const m = mats[i];
+          if (!m || goneMat.has(m)) continue;
+          goneMat.add(m);
+
+          for (const key in m) {
+            const val = m[key];
+            if (val && val.isTexture && !goneTex.has(val)) {
+              goneTex.add(val);
+              val.dispose();
+            }
+          }
+          m.dispose();
+        }
+      });
+    }
+
+    // 给 GLB 人物补充橙色救生衣与背包，挂到脊柱骨骼上跟随动画
+    function addRiggedGear(model) {
+      const bones = [];
+      model.traverse(function (o) { if (o.isBone) bones.push(o); });
+      if (!bones.length) return;
+
+      let anchor = null;
+      for (let i = 0; i < bones.length; i++) {
+        if (/spine2|spine_2|upperchest|chest/i.test(bones[i].name)) {
+          anchor = bones[i];
+          break;
+        }
+      }
+      if (!anchor) {
+        for (let i = 0; i < bones.length; i++) {
+          if (/spine/i.test(bones[i].name)) {
+            anchor = bones[i];
+            break;
+          }
+        }
+      }
+      if (!anchor) return;
+
+      const bb = new THREE.Box3().setFromObject(model);
+      const h = bb.max.y - bb.min.y;
+      const cx = (bb.min.x + bb.max.x) * 0.5;
+      const cz = (bb.min.z + bb.max.z) * 0.5;
+      const cy = bb.min.y + h * 0.65;
+
+      const gear = new THREE.Group();
+      gear.position.set(cx, cy, cz);
+      scene.add(gear);
+
+      const matVestG = new THREE.MeshStandardMaterial({
+        color: 0xe27a25,
+        roughness: 0.72,
+        metalness: 0
+      });
+      const vestProfile = [
+        new THREE.Vector2(0.205, -0.15),
+        new THREE.Vector2(0.250, -0.08),
+        new THREE.Vector2(0.250, 0.09),
+        new THREE.Vector2(0.205, 0.17)
+      ];
+      const vest = new THREE.Mesh(
+        new THREE.LatheGeometry(vestProfile, 24),
+        matVestG
+      );
+      vest.scale.set(1.0, 1.0, 0.66);
+      vest.castShadow = true;
+      gear.add(vest);
+
+      const matPackG = new THREE.MeshStandardMaterial({
+        color: 0x5b3b24,
+        roughness: 0.92,
+        metalness: 0
+      });
+      const pack = new THREE.Mesh(
+        new THREE.SphereGeometry(0.17, 16, 12),
+        matPackG
+      );
+      pack.scale.set(1.02, 1.35, 0.62);
+      pack.position.set(0, -0.01, -0.22);
+      pack.castShadow = true;
+      gear.add(pack);
+
+      scene.updateMatrixWorld(true);
+      anchor.attach(gear);
+    }
+
+    function installRiggedCharacter(gltf) {
+      if (!gltf || !gltf.scene || human.rigged) return false;
+
+      const model = gltf.scene;
+      model.updateMatrixWorld(true);
+
+      let box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      if (!isFinite(size.y) || size.y < 0.01) {
+        disposeRejectedRiggedModel(model);
+        return false;
+      }
+
+      const s = RIGGED_TARGET_HEIGHT / size.y;
+      model.scale.multiplyScalar(s);
+      model.updateMatrixWorld(true);
+
+      box = new THREE.Box3().setFromObject(model);
+      model.position.y -= box.min.y;
+      model.updateMatrixWorld(true);
+
+      model.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (let i = 0; i < mats.length; i++) {
+          const mat = mats[i];
+          if (!mat) continue;
+          if (mat.roughness !== undefined) {
+            mat.roughness = Math.max(0.58, Math.min(0.96, mat.roughness || 0.86));
+          }
+          if (mat.metalness !== undefined) {
+            mat.metalness = Math.min(mat.metalness || 0, 0.12);
+          }
+          if (mat.map && mat.map.isTexture) {
+            mat.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+          }
+        }
+      });
+
+      let validMeshCount = 0;
+      model.traverse(function (o) {
+        if (o.isMesh && o.geometry && o.geometry.attributes &&
+            o.geometry.attributes.position && o.geometry.attributes.position.count > 0) {
+          validMeshCount++;
+        }
+      });
+      if (validMeshCount === 0) {
+        console.warn('[avatar] GLB 无有效网格，保留程序化人物');
+        disposeRejectedRiggedModel(model);
+        return false;
+      }
+
+      const validClips = (gltf.animations || []).filter(function (clip) {
+        return !!clip &&
+          Array.isArray(clip.tracks) &&
+          clip.tracks.length > 0 &&
+          Number.isFinite(clip.duration) &&
+          clip.duration > 0;
+      });
+
+      function findNamedClip(clips, re) {
+        for (let i = 0; i < clips.length; i++) {
+          if (re.test(clips[i].name || '')) return clips[i];
+        }
+        return null;
+      }
+
+      const idleClip = findNamedClip(validClips, /idle/i);
+
+      if (!idleClip) {
+        console.warn('[avatar] GLB 无有效 Idle 动画，保留程序化人物');
+        disposeRejectedRiggedModel(model);
+        return false;
+      }
+
+      let mixer = null;
+      let rig = null;
+      let rigError = null;
+
+      try {
+        mixer = new THREE.AnimationMixer(model);
+
+        function mkAction(clip) {
+          if (!clip) return null;
+          const a = mixer.clipAction(clip);
+          a.enabled = true;
+          a.setEffectiveWeight(0);
+          a.play();
+          return a;
+        }
+
+        const idleAct = mkAction(idleClip);
+
+        if (!idleAct || typeof idleAct.getClip !== 'function' || idleAct.getClip() !== idleClip) {
+          rigError = new Error('invalid idle action');
+        } else {
+          const walkClip = findNamedClip(validClips, /walk/i);
+          const runClip = findNamedClip(validClips, /run/i);
+          const walkAct = mkAction(walkClip);
+          const runAct = mkAction(runClip);
+
+          rig = {
+            mixer: mixer,
+            idle: idleAct,
+            walk: walkAct,
+            run: runAct,
+            wi: 1,
+            ww: 0,
+            wr: 0
+          };
+          idleAct.setEffectiveWeight(1);
+        }
+      } catch (err) {
+        rigError = err;
+      }
+
+      if (!rig || !rig.idle) {
+        console.warn('[avatar] GLB 动画动作无效，保留程序化人物:', rigError || 'no valid idle action');
+
+        if (mixer) {
+          try {
+            mixer.stopAllAction();
+            mixer.uncacheRoot(model);
+          } catch (mixerCleanupErr) {
+            console.warn('[avatar] 清理 AnimationMixer 失败:', mixerCleanupErr);
+          }
+        }
+
+        disposeRejectedRiggedModel(model);
+        return false;
+      }
+
+      try {
+        addRiggedGear(model);
+      } catch (gearErr) {
+        console.warn('[avatar] 挂件附加失败，继续使用原模型:', gearErr);
+      }
+
+      const oldRoot = human.root;
+      const oldPos = oldRoot.position.clone();
+      const oldRot = oldRoot.rotation.y;
+
+      raft.remove(oldRoot);
+      disposeProceduralHero(oldRoot);
+
+      model.position.x = oldPos.x;
+      model.position.y += oldPos.y;
+      model.position.z = oldPos.z;
+      model.rotation.y = oldRot + RIGGED_YAW_OFFSET;
+      raft.add(model);
+
+      human.root = model;
+      human.rigged = true;
+      human.rig = rig;
+
+      return true;
+    }
+
+    function updateRiggedPose(dt) {
+      const rig = human.rig;
+      if (!rig) return;
+
+      rig.mixer.update(dt);
+
+      const mv = clamp(pstate.speed01, 0, 1);
+      const rr = clamp(pstate.run01, 0, 1);
+
+      let toIdle = 1 - clamp(mv * 2.4, 0, 1);
+      let toWalk = 1 - toIdle;
+      let toRun = 0;
+
+      if (rig.walk) {
+        if (rig.run) {
+          toRun = toWalk * rr;
+          toWalk = toWalk - toRun;
+        }
+      } else {
+        toIdle = 1;
+        toWalk = 0;
+        toRun = 0;
+      }
+
+      const k = 1 - Math.exp(-10 * dt);
+      rig.wi += (toIdle - rig.wi) * k;
+      rig.ww += (toWalk - rig.ww) * k;
+      rig.wr += (toRun - rig.wr) * k;
+
+      if (rig.idle) rig.idle.setEffectiveWeight(rig.wi);
+      if (rig.walk) rig.walk.setEffectiveWeight(rig.ww);
+      if (rig.run) rig.run.setEffectiveWeight(rig.wr);
+
+      if (rig.walk) rig.walk.setEffectiveTimeScale(0.55 + 1.15 * mv);
+      if (rig.run) rig.run.setEffectiveTimeScale(0.85 + 0.55 * rr);
+    }
+
+    function loadRiggedCharacter() {
+      if (rigLoadStarted || human.rigged) return Promise.resolve(false);
+      rigLoadStarted = true;
+
+      return (async function () {
+        let GLTFLoaderCtor = null;
+
+        for (let i = 0; i < RIGGED_LOADER_URLS.length && !GLTFLoaderCtor; i++) {
+          try {
+            const mod = await importWithTimeout(RIGGED_LOADER_URLS[i], 8000);
+            GLTFLoaderCtor = mod.GLTFLoader ||
+              (mod.default && mod.default.GLTFLoader) || null;
+          } catch (err) {
+            console.warn('[avatar] GLTFLoader 加载失败:', RIGGED_LOADER_URLS[i], err);
+          }
+        }
+
+        if (!GLTFLoaderCtor) {
+          console.warn('[avatar] 无可用 GLTFLoader，继续使用程序化保底人物');
+          return false;
+        }
+
+        for (let i = 0; i < RIGGED_GLB_URLS.length; i++) {
+          try {
+            const gltf = await new Promise(function (resolve, reject) {
+              const loader = new GLTFLoaderCtor();
+              let settled = false;
+              const timer = setTimeout(function () {
+                if (settled) return;
+                settled = true;
+                reject(new Error('GLB timeout'));
+              }, 9000);
+
+              loader.load(
+                RIGGED_GLB_URLS[i],
+                function (g) {
+                  if (settled) return;
+                  settled = true;
+                  clearTimeout(timer);
+                  resolve(g);
+                },
+                undefined,
+                function (err) {
+                  if (settled) return;
+                  settled = true;
+                  clearTimeout(timer);
+                  reject(err || new Error('GLB load error'));
+                }
+              );
+            });
+
+            if (installRiggedCharacter(gltf)) {
+              console.log('[avatar] 已切换到骨骼 GLB 人物:', RIGGED_GLB_URLS[i]);
+              return true;
+            }
+          } catch (err) {
+            console.warn('[avatar] GLB 加载失败:', RIGGED_GLB_URLS[i], err);
+          }
+        }
+
+        console.warn('[avatar] 所有 GLB 资源不可用，继续使用程序化保底人物');
+        return false;
+      })();
+    }
+
+    /* ---------------- 输入 : 多点触控 ---------------- */
+    const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+    let lookId = null;
+    let lookLastX = 0;
+    let lookLastY = 0;
+    const activePointers = new Set();
+    const JOY_R = 52;
+
+    let camYaw = Math.PI;
+    let camPitch = 0.30;
+
+    const joyEl = document.getElementById('joy');
+    const knobEl = document.getElementById('joyKnob');
+
+    function showJoystick(cx, cy) {
+      joyEl.style.display = 'block';
+      joyEl.style.left = cx + 'px';
+      joyEl.style.top = cy + 'px';
+      knobEl.style.transform = 'translate(0px, 0px)';
+    }
+
+    function hideJoystick() {
+      joyEl.style.display = 'none';
+    }
+
+    function onPointerDown(e) {
+      if (e.target && e.target.closest && e.target.closest('[data-ui]')) return;
+      if (e.cancelable) e.preventDefault();
+      activePointers.add(e.pointerId);
+
+      const isJoyArea = e.clientX < window.innerWidth * 0.45 &&
+        e.clientY > window.innerHeight * 0.40;
+
+      if (isJoyArea && joy.id === null) {
+        joy.id = e.pointerId;
+        joy.ox = e.clientX;
+        joy.oy = e.clientY;
+        joy.x = 0;
+        joy.y = 0;
+        showJoystick(e.clientX, e.clientY);
+      } else if (lookId === null && !isJoyArea) {
+        lookId = e.pointerId;
+        lookLastX = e.clientX;
+        lookLastY = e.clientY;
+      }
+    }
+
+    function onPointerMove(e) {
+      if (e.pointerId === joy.id) {
+        let dx = e.clientX - joy.ox;
+        let dy = e.clientY - joy.oy;
+        const len = Math.hypot(dx, dy);
+        if (len > JOY_R) {
+          dx = dx / len * JOY_R;
+          dy = dy / len * JOY_R;
+        }
+        joy.x = dx / JOY_R;
+        joy.y = -dy / JOY_R;
+        knobEl.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+        if (e.cancelable) e.preventDefault();
+      } else if (e.pointerId === lookId) {
+        const dx = e.clientX - lookLastX;
+        const dy = e.clientY - lookLastY;
+        lookLastX = e.clientX;
+        lookLastY = e.clientY;
+        camYaw -= dx * 0.0055;
+        camPitch = clamp(camPitch + dy * 0.0035, 0.05, 1.05);
+        if (e.cancelable) e.preventDefault();
+      }
+    }
+
+    function onPointerUp(e) {
+      activePointers.delete(e.pointerId);
+      if (e.pointerId === joy.id) {
+        joy.id = null;
+        joy.x = 0;
+        joy.y = 0;
+        hideJoystick();
+      }
+      if (e.pointerId === lookId) lookId = null;
+    }
+
+    window.addEventListener('pointerdown', onPointerDown, { passive: false });
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp, { passive: false });
+    window.addEventListener('pointercancel', onPointerUp, { passive: false });
+
+    window.addEventListener('blur', function () {
+      if (joy.id !== null) {
+        joy.id = null;
+        joy.x = 0;
+        joy.y = 0;
+        hideJoystick();
+      }
+      lookId = null;
+      activePointers.clear();
+    });
+
+    document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+
+    /* ---------------- 玩家移动 + 人物动画 ---------------- */
+    const pstate = {
+      heading: 0,
+      walkPhase: 0,
+      speed01: 0,
+      run01: 0,
+      turn01: 0,
+      t: 0
+    };
+    const PLAYER_LIMIT = 2.55;
+
+    function lerpAngle(a, b, t) {
+      const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+      return a + d * t;
+    }
+
+    function updateHumanPose(dt) {
+      if (human.rigged) {
+        updateRiggedPose(dt);
+        return;
+      }
+
+      const m = pstate.speed01;
+      const r = pstate.run01;
+      const t = pstate.t;
+      const ph = pstate.walkPhase;
+      const sw = Math.sin(ph);
+      const breath = Math.sin(t * 1.7);
+
+      human.torso.scale.y = 1 + breath * 0.006;
+
+      const lean = m * (0.035 + 0.105 * r) + Math.abs(pstate.turn01) * 0.015;
+      human.torso.rotation.x = lean;
+      human.torso.rotation.z = -pstate.turn01 * 0.07 +
+        Math.sin(t * 0.9) * 0.008 * (1 - m);
+      human.torso.rotation.y = sw * 0.055 * m;
+
+      const bob = Math.abs(Math.sin(ph)) * (0.03 + 0.02 * r) * m;
+      human.torso.position.y = 1.0 + bob + breath * 0.002;
+      human.torso.position.x = Math.sin(t * 0.8) * 0.004 * (1 - m);
+
+      human.head.rotation.x = -lean * 0.55 +
+        Math.sin(t * 1.1) * 0.012 * (1 - m);
+      human.head.rotation.y = Math.sin(t * 0.45) * 0.05 * (1 - m) +
+        pstate.turn01 * 0.14;
+      human.head.rotation.z = -human.torso.rotation.z * 0.5;
+
+      const legSwing = (0.52 + 0.38 * r) * m;
+      human.legL.rotation.x = sw * legSwing;
+      human.legR.rotation.x = -sw * legSwing;
+
+      const kneeAmp = (0.55 + 0.45 * r) * m;
+      human.kneeL.rotation.x = Math.max(0, Math.sin(ph + 0.6)) * kneeAmp;
+      human.kneeR.rotation.x = Math.max(0, Math.sin(ph + Math.PI + 0.6)) * kneeAmp;
+
+      const armSwing = (0.55 + 0.45 * r) * m;
+      human.armL.rotation.x = -sw * armSwing +
+        (1 - m) * Math.sin(t * 1.6) * 0.025;
+      human.armR.rotation.x = sw * armSwing +
+        (1 - m) * Math.sin(t * 1.6 + 0.5) * 0.025;
+      human.armL.rotation.z = -0.11 - 0.02 * m - breath * 0.006;
+      human.armR.rotation.z = 0.11 + 0.02 * m + breath * 0.006;
+
+      human.elbowL.rotation.x = -0.18 - 0.20 * r -
+        Math.max(0, -sw) * 0.25 * m;
+      human.elbowR.rotation.x = -0.18 - 0.20 * r -
+        Math.max(0, sw) * 0.25 * m;
+
+      const act = human.action;
+      if (act.name !== null) {
+        act.time += dt;
+        const name = act.name;
+        let w = 1;
+        if (act.duration > 0) {
+          w = Math.min(1, act.time / 0.2) *
+            Math.min(1, Math.max(0, (act.duration - act.time) / 0.2));
+          if (act.time >= act.duration) {
+            act.name = null;
+            act.time = 0;
+            w = 0;
+          }
+        }
+        const hook = human.actionHooks[name];
+        if (hook && w > 0) hook(w, act.time);
+      }
+    }
+
+    function updatePlayer(dt) {
+      const jx = joy.x;
+      const jy = joy.y;
+      const mag = Math.min(1, Math.hypot(jx, jy));
+      const moving = mag > 0.12;
+
+      if (moving) {
+        const fx = -Math.sin(camYaw);
+        const fz = -Math.cos(camYaw);
+        const rx = Math.cos(camYaw);
+        const rz = -Math.sin(camYaw);
+        let mx = rx * jx + fx * jy;
+        let mz = rz * jx + fz * jy;
+        const ml = Math.hypot(mx, mz) || 1;
+        mx /= ml;
+        mz /= ml;
+
+        const sp = 3.1 * mag;
+        let px = human.root.position.x + mx * sp * dt;
+        let pz = human.root.position.z + mz * sp * dt;
+        px = clamp(px, -PLAYER_LIMIT, PLAYER_LIMIT);
+        pz = clamp(pz, -PLAYER_LIMIT, PLAYER_LIMIT);
+        human.root.position.x = px;
+        human.root.position.z = pz;
+
+        const prevHeading = pstate.heading;
+        pstate.heading = lerpAngle(
+          pstate.heading,
+          Math.atan2(mx, mz),
+          1 - Math.exp(-12 * dt)
+        );
+        let dHead = pstate.heading - prevHeading;
+        dHead = Math.atan2(Math.sin(dHead), Math.cos(dHead));
+        pstate.turn01 += (
+          clamp(dHead / Math.max(dt, 0.0001) / 6, -1, 1) - pstate.turn01
+        ) * (1 - Math.exp(-8 * dt));
+      } else {
+        pstate.turn01 += (0 - pstate.turn01) * (1 - Math.exp(-8 * dt));
+      }
+
+      human.root.rotation.y = pstate.heading +
+        (human.rigged ? Math.PI : 0);
+
+      if (human.rigged) {
+        human.root.rotation.y = pstate.heading + Math.PI;
+      }
+
+      pstate.speed01 += (
+        (moving ? mag : 0) - pstate.speed01
+      ) * Math.min(1, dt * 8);
+
+      const runTarget = clamp((pstate.speed01 - 0.55) / 0.45, 0, 1);
+      pstate.run01 += (runTarget - pstate.run01) * Math.min(1, dt * 6);
+
+      pstate.t += dt;
+      pstate.walkPhase += dt * (8.2 + 2.6 * pstate.run01) * pstate.speed01;
+
+      updateHumanPose(dt);
+
+      if (human.rigged) {
+        human.root.rotation.y = pstate.heading + Math.PI;
+      }
+    }
+
+    /* ---------------- 木筏浮力（与海面共用同一套 sampleWave 高度） ---------------- */
+    const _up = new THREE.Vector3(0, 1, 0);
+    const _n = new THREE.Vector3();
+    const _q = new THREE.Quaternion();
+    const RAFT_FLOAT = 0.10;
+    const RAFT_MIN_GAP = 0.09;
+    const RAFT_MAX_SLOPE = 0.085;
+
+    function updateRaft(dt, t) {
+      const h0 = sampleWave(-RAFT_HALF, -RAFT_HALF, t);
+      const h1 = sampleWave(RAFT_HALF, -RAFT_HALF, t);
+      const h2 = sampleWave(-RAFT_HALF, RAFT_HALF, t);
+      const h3 = sampleWave(RAFT_HALF, RAFT_HALF, t);
+      const hc = sampleWave(0, 0, t);
+
+      const avg = (h0 + h1 + h2 + h3 + 2 * hc) / 6;
+      const hTop = Math.max(h0, h1, h2, h3, hc);
+
+      const targetY = Math.max(avg + RAFT_FLOAT, hTop + RAFT_MIN_GAP);
+
+      let sx = ((h1 + h3) / 2 - (h0 + h2) / 2) / (2 * RAFT_HALF);
+      let sz = ((h2 + h3) / 2 - (h0 + h1) / 2) / (2 * RAFT_HALF);
+      sx = clamp(sx, -RAFT_MAX_SLOPE, RAFT_MAX_SLOPE);
+      sz = clamp(sz, -RAFT_MAX_SLOPE, RAFT_MAX_SLOPE);
+
+      _n.set(-sx, 1, -sz).normalize();
+      _q.setFromUnitVectors(_up, _n);
+
+      const ky = 1 - Math.exp(-4.0 * dt);
+      raft.position.y += (targetY - raft.position.y) * ky;
+
+      const kq = 1 - Math.exp(-2.2 * dt);
+      raft.quaternion.slerp(_q, kq);
+    }
+
+    /* ---------------- 第三人称相机 ---------------- */
+    const camTarget = new THREE.Vector3();
+    const camDesired = new THREE.Vector3();
+    const CAM_DIST = 7.4;
+
+    function updateCamera(dt, t) {
+      human.root.getWorldPosition(camTarget);
+      camTarget.y += 1.35;
+
+      const cp = Math.cos(camPitch);
+      const sp = Math.sin(camPitch);
+      camDesired.set(
+        camTarget.x + Math.sin(camYaw) * cp * CAM_DIST,
+        camTarget.y + sp * CAM_DIST,
+        camTarget.z + Math.cos(camYaw) * cp * CAM_DIST
+      );
+
+      const wl = sampleWave(camDesired.x, camDesired.z, t) + 0.45;
+      if (camDesired.y < wl) camDesired.y = wl;
+
+      const k = 1 - Math.exp(-6 * dt);
+      camera.position.lerp(camDesired, k);
+      camera.lookAt(camTarget);
+    }
+
+    /* ---------------- 自动画质 ---------------- */
+    const qState = { level: 0 };
+    const Q_FACTOR = [1, 0.78, 0.58];
+
+    const qm = /[?&]q=([0-2])/.exec(location.search);
+    if (qm) qState.level = parseInt(qm[1], 10);
+
+    function applyQuality() {
+      renderer.setPixelRatio(Math.max(0.6, baseDpr * Q_FACTOR[qState.level]));
+    }
+
+    function autoQuality() {
+      if (fpsValue < 27) {
+        lowStreak++;
+        highStreak = 0;
+      } else if (fpsValue > 52) {
+        highStreak++;
+        lowStreak = 0;
+      } else {
+        lowStreak = 0;
+        highStreak = 0;
+      }
+
+      if (lowStreak >= 3 && qState.level < 2) {
+        qState.level++;
+        lowStreak = 0;
+        highStreak = 0;
+        applyQuality();
+        updateDiagDyn();
+      } else if (highStreak >= 12 && qState.level > 0) {
+        qState.level--;
+        lowStreak = 0;
+        highStreak = 0;
+        applyQuality();
+        updateDiagDyn();
+      }
+    }
+
+    /* ---------------- 诊断面板 ---------------- */
+    const diagEl = document.getElementById('diag');
+    const diagBody = document.getElementById('diagBody');
+    const diagDyn = document.getElementById('diagDyn');
+    const tzone = document.getElementById('tzone');
+    let diagOn = /[?&]debug=1/.test(location.search);
+    if (diagOn) diagEl.style.display = 'block';
+
+    document.getElementById('dbgBtn').addEventListener('click', function () {
+      diagOn = !diagOn;
+      diagEl.style.display = diagOn ? 'block' : 'none';
+    });
+
+    (function buildDiagStatic() {
+      const gl = renderer.getContext();
+      let gpu = 'unavailable';
+      try {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        if (ext) gpu = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+      } catch (e) {}
+
+      let sa = 'n/a';
+      try {
+        const probe = document.createElement('div');
+        probe.style.cssText =
+          'position:fixed;left:0;top:0;visibility:hidden;' +
+          'padding-top:env(safe-area-inset-top);' +
+          'padding-right:env(safe-area-inset-right);' +
+          'padding-bottom:env(safe-area-inset-bottom);' +
+          'padding-left:env(safe-area-inset-left);';
+        document.body.appendChild(probe);
+        const cs = getComputedStyle(probe);
+        sa = cs.paddingTop + ' ' + cs.paddingRight + ' ' +
+          cs.paddingBottom + ' ' + cs.paddingLeft;
+        probe.remove();
+      } catch (e) {}
+
+      const caps = renderer.capabilities;
+      let srcName = 'cdn';
+      if (srcUsed.indexOf('jsdelivr') >= 0) srcName = 'jsdelivr';
+      else if (srcUsed.indexOf('unpkg') >= 0) srcName = 'unpkg';
+      else if (srcUsed.indexOf('esm.sh') >= 0) srcName = 'esm.sh';
+
+      const lines = [
+        'THREE r' + THREE.REVISION + ' (' + srcName + ')',
+        'WebGL2: ' + (caps.isWebGL2 ? 'yes' : 'no (WebGL1)'),
+        'GPU: ' + gpu,
+        'DPR: ' + (window.devicePixelRatio || 1).toFixed(2) +
+          '  renderPR: ' + renderer.getPixelRatio().toFixed(2),
+        'viewport: ' + window.innerWidth + 'x' + window.innerHeight,
+        'screen: ' + screen.width + 'x' + screen.height,
+        'safe-area: ' + sa,
+        'orient: ' + (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait'),
+        'cores: ' + (navigator.hardwareConcurrency || '?'),
+        'standalone: ' + (
+          (navigator.standalone === true ||
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches))
+            ? 'yes' : 'no'
+        ),
+        'UA: ' + navigator.userAgent
+      ];
+      diagBody.textContent = lines.join('\n');
+    })();
+
+    function updateDiagDyn() {
+      if (!diagDyn) return;
+      diagDyn.textContent =
+        'fps ' + fpsValue.toFixed(1) + ' | q' + qState.level +
+        ' | calls ' + renderer.info.render.calls +
+        ' | tris ' + renderer.info.render.triangles + '\n' +
+        'pointers ' + activePointers.size +
+        ' | joy ' + (joy.id === null ? '-' : joy.id) +
+        ' | look ' + (lookId === null ? '-' : lookId) + '\n' +
+        'yaw ' + camYaw.toFixed(2) + ' pitch ' + camPitch.toFixed(2) + '\n' +
+        'pos ' + human.root.position.x.toFixed(2) + ', ' +
+        human.root.position.z.toFixed(2) + '\n' +
+        'wave ' + sampleWave(0, 0, elapsed).toFixed(2) +
+        ' | t ' + elapsed.toFixed(1) + 's\n' +
+        'char ' + (human.rigged ? 'GLB rig' : 'procedural fallback') +
+        ' | debris ' + debrisList.length;
+    }
+
+    const tzSet = new Set();
+    tzone.addEventListener('pointerdown', function (e) {
+      tzSet.add(e.pointerId);
+      tzone.textContent = '触控测试：' + tzSet.size + ' 个手指同时按下';
+      if (e.cancelable) e.preventDefault();
+    });
+    function tzUp(e) {
+      if (tzSet.delete(e.pointerId)) {
+        tzone.textContent = '触控测试：' + tzSet.size + ' 个手指同时按下';
+      }
+    }
+    window.addEventListener('pointerup', tzUp);
+    window.addEventListener('pointercancel', tzUp);
+
+    /* ---------------- resize / 生命周期 ---------------- */
+    function onResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener('resize', onResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onResize);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        paused = true;
+        joy.id = null;
+        joy.x = 0;
+        joy.y = 0;
+        hideJoystick();
+        lookId = null;
+        activePointers.clear();
+      } else {
+        paused = false;
+        lastTime = 0;
+      }
+    });
+    window.addEventListener('blur', function () { paused = true; });
+    window.addEventListener('focus', function () {
+      paused = false;
+      lastTime = 0;
+    });
+
+    /* ---------------- 主循环 ---------------- */
+    let lastTime = 0;
+    let elapsed = 0;
+    let paused = false;
+    let fpsFrames = 0;
+    let fpsAcc = 0;
+    let fpsValue = 0;
+    let lowStreak = 0;
+    let highStreak = 0;
+    let firstFrameOk = false;
+
+    function frame(now) {
+      if (B.failed) return;
+      requestAnimationFrame(frame);
+      if (lastTime === 0) lastTime = now;
+      let dtRaw = (now - lastTime) / 1000;
+      lastTime = now;
+      if (dtRaw <= 0 || dtRaw > 0.5) dtRaw = 1 / 60;
+      if (paused || B.failed) return;
+
+      const dt = Math.min(0.05, dtRaw);
+      elapsed += dt;
+
+      const el = 0.42 + 0.18 * Math.sin(elapsed * 0.03);
+      const az = 0.4 + elapsed * 0.008;
+      sunDir.set(
+        Math.cos(el) * Math.cos(az),
+        Math.sin(el),
+        Math.cos(el) * Math.sin(az)
+      ).normalize();
+      sun.position.copy(sunDir).multiplyScalar(80);
+      skyMat.uniforms.uSunDir.value.copy(sunDir);
+      oceanMat.uniforms.uSunDir.value.copy(sunDir);
+
+      oceanMat.uniforms.uTime.value = elapsed;
+      oceanMesh.position.x = camera.position.x;
+      oceanMesh.position.z = camera.position.z;
+
+      for (let i = 0; i < clouds.length; i++) {
+        clouds[i].position.x += dt * 1.2;
+        if (clouds[i].position.x > 430) clouds[i].position.x = -430;
+      }
+
+      updateRaft(dt, elapsed);
+      updatePlayer(dt);
+      updateFloatingDebris(dt, elapsed);
+      scene.updateMatrixWorld(true);
+      updateCamera(dt, elapsed);
+      skyMesh.position.copy(camera.position);
+
+      renderer.render(scene, camera);
+      if (!firstFrameOk) {
+        firstFrameOk = true;
+        if (!B.failed) window.__bootOk();
+      }
+
+      fpsFrames++;
+      fpsAcc += dtRaw;
+      if (fpsAcc >= 0.5) {
+        fpsValue = fpsFrames / fpsAcc;
+        fpsFrames = 0;
+        fpsAcc = 0;
+        const fpsEl = document.getElementById('fps');
+        if (fpsEl) fpsEl.textContent = Math.round(fpsValue) + ' FPS';
+        updateDiagDyn();
+        autoQuality();
+      }
+    }
+
+    applyQuality();
+    requestAnimationFrame(frame);
+
+    // 异步加载高精度 GLB 骨骼人物；失败时保留程序化人物，不阻断启动
+    loadRiggedCharacter().catch(function (err) {
+      console.warn('[avatar] 骨骼人物初始化异常:', err);
+    });
+
+    setTimeout(function () {
+      const h = document.getElementById('hint');
+      if (h) h.style.opacity = '0';
+    }, 7000);
+  }
+
+  /* ---------------- 加载循环：顺序尝试 3 个 CDN，逐个校验版本 ---------------- */
+  let THREE = null;
+  let srcUsed = '';
+  let lastErr = '';
+
+  for (let i = 0; i < CDNS.length; i++) {
+    if (B.failed) return;
+    try {
+      const mod = await importWithTimeout(CDNS[i], 2400);
+      if (!mod || String(mod.REVISION) !== EXPECT) {
+        throw new Error('版本不符：' + (mod ? mod.REVISION : 'no module'));
+      }
+      THREE = mod;
+      srcUsed = CDNS[i];
+      break;
+    } catch (err) {
+      lastErr = (err && err.message) || String(err);
+    }
+  }
+
+  if (!THREE) {
+    window.__bootFail(
+      '无法加载 3D 引擎 three.js 0.161.0。' +
+      (lastErr ? '（' + lastErr + '）' : '')
+    );
+    return;
+  }
+
+  // 超时后迟到的加载结果：直接丢弃，不重复启动
+  if (B.failed || B.started) return;
+
+  try {
+    startGame(THREE, srcUsed);
+  } catch (err) {
+    console.error(err);
+    window.__bootFail('游戏初始化失败：' + ((err && err.message) || err));
+  }
+})();
+</script>
+</body>
+</html>

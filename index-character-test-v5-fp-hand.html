@@ -236,7 +236,7 @@ gl_FragColor=vec4(col,1.0);
   function makeWoodTexture(){
     const c=document.createElement('canvas'); c.width=256; c.height=256;
     const g=c.getContext('2d');
-    g.fillStyle='    g.fillStyle='#8e5f35'; g.fillRect(0,0,256,256);
+    g.fillStyle='#8e5f35'; g.fillRect(0,0,256,256);
     for(let i=0;i<42;i++){
       g.strokeStyle='rgba(65,38,18,'+(0.08+Math.random()*0.16)+')';
       g.lineWidth=1+Math.random()*2; g.beginPath();
@@ -426,22 +426,18 @@ gl_FragColor=vec4(col,1.0);
     obj.position.set(spot.x,sampleWave(spot.x,spot.z,0)+built.lift,spot.z);
     obj.rotation.y=Math.random()*Math.PI*2;
     scene.add(obj);
-
     const driftSpeed=DEBRIS_DRIFT_MIN+Math.random()*(DEBRIS_DRIFT_MAX-DEBRIS_DRIFT_MIN);
     const driftAngle=DEBRIS_FLOW_ANGLE+(Math.random()-0.5)*0.30;
-
     debrisList.push({
       obj:obj,type:type,x:spot.x,z:spot.z,lift:built.lift,
       phase:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*0.12,hooked:false,
       vx:Math.cos(driftAngle)*driftSpeed,vz:Math.sin(driftAngle)*driftSpeed
     });
   }
-
   function spawnDebris(){
     const types=['plank','plastic','rope','leaf'];
     for(let i=0;i<DEBRIS_COUNT;i++)spawnOneDebris(false,types[i%types.length]);
   }
-
   function disposeDebrisObject(obj){
     obj.traverse(function(o){
       if(!o.isMesh)return;
@@ -454,7 +450,6 @@ gl_FragColor=vec4(col,1.0);
       }
     });
   }
-
   function collectDebris(index){
     const d=debrisList[index];
     if(!d)return;
@@ -467,7 +462,6 @@ gl_FragColor=vec4(col,1.0);
     showDebrisToast('收集到 '+DEBRIS_LABEL[d.type]+' +1');
     while(debrisList.length<DEBRIS_TARGET)spawnOneDebris(true);
   }
-
   function collectDebrisByRef(d){
     if(!d)return false;
     const idx=debrisList.indexOf(d);
@@ -475,17 +469,14 @@ gl_FragColor=vec4(col,1.0);
     collectDebris(idx);
     return true;
   }
-
   function updateFloatingDebris(dt,t){
     for(let i=debrisList.length-1;i>=0;i--){
       const d=debrisList[i];
-
       if(!d.hooked){
         d.x+=d.vx*dt;
         d.z+=d.vz*dt;
         d.obj.position.x=d.x;
         d.obj.position.z=d.z;
-
         if(d.x*d.x+d.z*d.z>DEBRIS_DESPAWN_R*DEBRIS_DESPAWN_R){
           scene.remove(d.obj);
           disposeDebrisObject(d.obj);
@@ -494,7 +485,6 @@ gl_FragColor=vec4(col,1.0);
           continue;
         }
       }
-
       const targetY=sampleWave(d.x,d.z,t)+d.lift;
       d.obj.position.y+=(targetY-d.obj.position.y)*Math.min(1,dt*6);
       d.obj.rotation.x=Math.sin(t*0.9+d.phase)*0.16;
@@ -502,7 +492,6 @@ gl_FragColor=vec4(col,1.0);
       d.obj.rotation.y+=d.spin*dt;
     }
   }
-
   spawnDebris();
   updateStockHud();
 
@@ -659,8 +648,7 @@ gl_FragColor=vec4(col,1.0);
     if(rig.run)rig.run.setEffectiveWeight(rig.wr);
     if(rig.walk)rig.walk.setEffectiveTimeScale(0.55+1.15*mv);
     if(rig.run)rig.run.setEffectiveTimeScale(0.85+0.55*rr);
-  }
-  
+    
   function loadRiggedCharacter(){
     if(rigLoadStarted||human.rigged)return Promise.resolve(false);
     rigLoadStarted=true;
@@ -754,13 +742,12 @@ gl_FragColor=vec4(col,1.0);
 
   const FP_EYE_HEIGHT=1.62;
   const _fpEye=new THREE.Vector3(),_fpForward=new THREE.Vector3();
-
   function getFirstPersonEye(out){
     out.set(human.root.position.x,human.root.position.y+FP_EYE_HEIGHT,human.root.position.z);
     raft.localToWorld(out);
     return out;
   }
-  function getCameraForward(out){
+    function getCameraForward(out){
     const cp=Math.cos(camPitch);
     out.set(-Math.sin(camYaw)*cp,-Math.sin(camPitch),-Math.cos(camYaw)*cp);
     return out;
@@ -1130,6 +1117,9 @@ gl_FragColor=vec4(col,1.0);
     if(e&&e.pointerId!==undefined&&e.pointerId!==hookPress.id)return;
     const p=hookPress;
     hookPress=null;
+    if(e&&e.clientX!==undefined){
+      p.total=Math.max(p.total,Math.hypot(e.clientX-p.startX,e.clientY-p.startY));
+    }
     activePointers.delete(p.id);
     if(isCancel||p.total>=12)cancelHookCharge();
     else releaseHookCharge();
@@ -1406,7 +1396,7 @@ gl_FragColor=vec4(col,1.0);
   window.addEventListener('blur',function(){paused=true;});
   window.addEventListener('focus',function(){paused=false;lastTime=0;});
 
-  let lastTime=0,elapsed=0,paused=false,fpsFrames=0,fpsAcc=0,lowStreak2=0,highStreak2=0,firstFrameOk=false;
+  let lastTime=0,elapsed=0,paused=false,fpsFrames=0,fpsAcc=0,firstFrameOk=false;
   function frame(now){
     if(B.failed)return;
     requestAnimationFrame(frame);
@@ -1482,4 +1472,3 @@ gl_FragColor=vec4(col,1.0);
 </script>
 </body>
 </html>
-      

@@ -83,7 +83,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-s
     if(window.innerWidth<window.innerHeight){window.__bootFail('当前为竖屏：请手动把手机横过来，或在 Safari 全屏模式下再点此按钮。');}
   });}
   window.addEventListener('error',function(e){if(window.__BOOT&&!window.__BOOT.started)window.__bootFail('页面脚本错误：'+(e.message||'unknown'));});
-  timer=setTimeout(function(){window.__bootFail('启动超时：请确认网络能访问 three.js CDN，或稍后重试。');},12000);
+  timer=setTimeout(function(){window.__bootFail('启动超时：请确认网络能访问 three.js CDN，或稍后重试。');},30000);
 })();
 </script>
 

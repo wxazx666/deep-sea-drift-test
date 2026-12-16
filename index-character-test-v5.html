@@ -305,8 +305,13 @@ gl_FragColor=vec4(col,1.0);
   const debrisList=[];
   const DEBRIS_LABEL={plank:'木板',plastic:'塑料',rope:'绳子',leaf:'树叶'};
   const DEBRIS_COUNT=12+Math.floor(Math.random()*7);
-  const DEBRIS_MIN_R=RAFT_HALF+0.90;
-  const DEBRIS_MAX_R=RAFT_HALF+1.55;
+  const DEBRIS_MIN_R=2.5;
+const DEBRIS_MAX_R=14;
+const DEBRIS_RESPAWN_MIN_R=9;
+const DEBRIS_DESPAWN_R=15.5;
+const DEBRIS_FLOW_ANGLE=Math.random()*Math.PI*2;
+const DEBRIS_DRIFT_MIN=0.10;
+const DEBRIS_DRIFT_MAX=0.26;
   const DEBRIS_COLLECT_DIST=2.2;
   const stockEls={
     plank:document.getElementById('stockPlank'),
@@ -356,28 +361,41 @@ gl_FragColor=vec4(col,1.0);
     return {obj:g,lift:lift};
   }
 
-  function randomDebrisSpot(){
-    for(let i=0;i<30;i++){
+    function randomDebrisSpot(outerOnly){
+    const minR=outerOnly?DEBRIS_RESPAWN_MIN_R:DEBRIS_MIN_R;
+    for(let i=0;i<40;i++){
       const a=Math.random()*Math.PI*2;
-      const r=DEBRIS_MIN_R+Math.random()*(DEBRIS_MAX_R-DEBRIS_MIN_R);
+      const r=minR+Math.random()*(DEBRIS_MAX_R-minR);
       const x=Math.cos(a)*r,z=Math.sin(a)*r;
-      if(Math.abs(x)>RAFT_HALF+0.45||Math.abs(z)>RAFT_HALF+0.45)return {x:x,z:z};
+      if(Math.abs(x)<RAFT_HALF+0.55&&Math.abs(z)<RAFT_HALF+0.55)continue;
+      return {x:x,z:z};
     }
-    return {x:RAFT_HALF+0.95,z:(Math.random()*2-1)*RAFT_HALF};
+    return outerOnly?{x:DEBRIS_RESPAWN_MIN_R,z:0}:{x:RAFT_HALF+0.95,z:(Math.random()*2-1)*RAFT_HALF};
+  }
+
+  function spawnOneDebris(outerOnly,forcedType){
+    const types=['plank','plastic','rope','leaf'];
+    const type=forcedType||types[Math.floor(Math.random()*types.length)];
+    const spot=randomDebrisSpot(!!outerOnly);
+    const built=buildDebrisMesh(type);
+    const obj=built.obj;
+    obj.position.set(spot.x,sampleWave(spot.x,spot.z,0)+built.lift,spot.z);
+    obj.rotation.y=Math.random()*Math.PI*2;
+    scene.add(obj);
+
+    const driftSpeed=DEBRIS_DRIFT_MIN+Math.random()*(DEBRIS_DRIFT_MAX-DEBRIS_DRIFT_MIN);
+    const driftAngle=DEBRIS_FLOW_ANGLE+(Math.random()-0.5)*0.30;
+
+    debrisList.push({
+      obj:obj,type:type,x:spot.x,z:spot.z,lift:built.lift,
+      phase:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*0.12,hooked:false,
+      vx:Math.cos(driftAngle)*driftSpeed,vz:Math.sin(driftAngle)*driftSpeed
+    });
   }
 
   function spawnDebris(){
     const types=['plank','plastic','rope','leaf'];
-    for(let i=0;i<DEBRIS_COUNT;i++){
-      const type=types[i%types.length];
-      const spot=randomDebrisSpot();
-      const built=buildDebrisMesh(type);
-      const obj=built.obj;
-      obj.position.set(spot.x,sampleWave(spot.x,spot.z,0)+built.lift,spot.z);
-      obj.rotation.y=Math.random()*Math.PI*2;
-      scene.add(obj);
-      debrisList.push({obj:obj,type:type,x:spot.x,z:spot.z,lift:built.lift,phase:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*0.12,hooked:false});
-    }
+    for(let i=0;i<DEBRIS_COUNT;i++)spawnOneDebris(false,types[i%types.length]);
   }
 
   function disposeDebrisObject(obj){
@@ -413,20 +431,40 @@ gl_FragColor=vec4(col,1.0);
     return true;
   }
 
-  function updateFloatingDebris(dt,t){
+    function updateFloatingDebris(dt,t){
     for(let i=debrisList.length-1;i>=0;i--){
       const d=debrisList[i];
+
+      if(!d.hooked){
+        d.x+=d.vx*dt;
+        d.z+=d.vz*dt;
+        d.obj.position.x=d.x;
+        d.obj.position.z=d.z;
+
+        if(d.x*d.x+d.z*d.z>DEBRIS_DESPAWN_R*DEBRIS_DESPAWN_R){
+          scene.remove(d.obj);
+          disposeDebrisObject(d.obj);
+          debrisList.splice(i,1);
+          spawnOneDebris(true);
+          continue;
+        }
+
+        const dx=human.root.position.x-d.x;
+        const dz=human.root.position.z-d.z;
+        if(dx*dx+dz*dz<DEBRIS_COLLECT_DIST*DEBRIS_COLLECT_DIST){
+          collectDebris(i);
+          continue;
+        }
+      }
+
       const targetY=sampleWave(d.x,d.z,t)+d.lift;
       d.obj.position.y+=(targetY-d.obj.position.y)*Math.min(1,dt*6);
       d.obj.rotation.x=Math.sin(t*0.9+d.phase)*0.16;
       d.obj.rotation.z=Math.cos(t*0.8+d.phase*1.3)*0.14;
       d.obj.rotation.y+=d.spin*dt;
-      if(!d.hooked){
-        const dx=human.root.position.x-d.x;
-        const dz=human.root.position.z-d.z;
-        if(dx*dx+dz*dz<DEBRIS_COLLECT_DIST*DEBRIS_COLLECT_DIST)collectDebris(i);
-      }
     }
+
+    while(debrisList.length<DEBRIS_COUNT)spawnOneDebris(true);
   }
 
   spawnDebris();

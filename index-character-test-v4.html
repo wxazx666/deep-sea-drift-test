@@ -714,7 +714,7 @@
       toastTimer = setTimeout(function () {
         toastEl.style.opacity = '0';
         toastTimer = 0;
-      }, 1400);
+      }, 1800);
     }
 
     function buildDebrisMesh(type) {
@@ -724,7 +724,7 @@
       if (type === 'plank') {
         const geo = new THREE.BoxGeometry(0.68, 0.08, 0.20);
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x99683b,
+          color: 0xb87942,
           roughness: 0.95,
           metalness: 0
         });
@@ -734,7 +734,7 @@
       } else if (type === 'plastic') {
         const geo = new THREE.CylinderGeometry(0.16, 0.16, 0.42, 10);
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x2e86ab,
+          color: 0x3fa7d6,
           roughness: 0.55,
           metalness: 0.02
         });
@@ -745,7 +745,7 @@
       } else if (type === 'rope') {
         const geo = new THREE.TorusGeometry(0.18, 0.045, 6, 14);
         const mat = new THREE.MeshStandardMaterial({
-          color: 0xb79a63,
+          color: 0xd0b173,
           roughness: 0.95,
           metalness: 0
         });
@@ -756,7 +756,7 @@
       } else {
         const geo = new THREE.CircleGeometry(0.24, 7);
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x4d8b3a,
+          color: 0x62b84a,
           roughness: 0.9,
           metalness: 0,
           side: THREE.DoubleSide
@@ -767,7 +767,7 @@
         lift = 0.025;
       }
 
-      g.scale.setScalar(0.88 + Math.random() * 0.25);
+      g.scale.setScalar(1.05 + Math.random() * 0.30);
       g.traverse(function (o) {
         if (o.isMesh) {
           o.castShadow = false;

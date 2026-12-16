@@ -1270,7 +1270,7 @@
         pstate.turn01 += (0 - pstate.turn01) * (1 - Math.exp(-8 * dt));
       }
 
-      human.root.rotation.y = pstate.heading;
+      human.root.rotation.y = pstate.heading+ (human.rigged ? Math.PI : 0);
 
       pstate.speed01 += (
         (moving ? mag : 0) - pstate.speed01

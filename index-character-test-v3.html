@@ -1283,6 +1283,7 @@
       pstate.walkPhase += dt * (8.2 + 2.6 * pstate.run01) * pstate.speed01;
 
       updateHumanPose(dt);
+      if (human.rigged) human.root.rotation.y = pstate.heading + Math.PI;
     }
 
     /* ---------------- 木筏浮力（与海面共用同一套 sampleWave 高度） ---------------- */

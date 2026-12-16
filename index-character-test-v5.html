@@ -367,6 +367,7 @@ const DEBRIS_COLLECT_DIST=1.35;
     const minR=outerOnly?DEBRIS_RESPAWN_MIN_R:DEBRIS_MIN_R;
       const maxR=outerOnly?DEBRIS_RESPAWN_MAX_R:DEBRIS_MAX_R;
     for(let i=0;i<40;i++){
+      const a=Math.random()*Math.PI*2;
       const r=minR+Math.random()*(maxR-minR);
       const x=Math.cos(a)*r,z=Math.sin(a)*r;
       if(Math.abs(x)<RAFT_HALF+0.55&&Math.abs(z)<RAFT_HALF+0.55)continue;

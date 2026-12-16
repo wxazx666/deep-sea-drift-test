@@ -304,15 +304,17 @@ gl_FragColor=vec4(col,1.0);
   const inventory={plank:0,plastic:0,rope:0,leaf:0};
   const debrisList=[];
   const DEBRIS_LABEL={plank:'木板',plastic:'塑料',rope:'绳子',leaf:'树叶'};
-  const DEBRIS_COUNT=12+Math.floor(Math.random()*7);
-  const DEBRIS_MIN_R=2.5;
+  const DEBRIS_COUNT=18+Math.floor(Math.random()*9);
+const DEBRIS_TARGET=24;
+const DEBRIS_MIN_R=2.5;
 const DEBRIS_MAX_R=14;
-const DEBRIS_RESPAWN_MIN_R=9;
-const DEBRIS_DESPAWN_R=15.5;
+const DEBRIS_RESPAWN_MIN_R=11;
+const DEBRIS_RESPAWN_MAX_R=16;
+const DEBRIS_DESPAWN_R=17.5;
 const DEBRIS_FLOW_ANGLE=Math.random()*Math.PI*2;
-const DEBRIS_DRIFT_MIN=0.10;
-const DEBRIS_DRIFT_MAX=0.26;
-  const DEBRIS_COLLECT_DIST=2.2;
+const DEBRIS_DRIFT_MIN=0.18;
+const DEBRIS_DRIFT_MAX=0.35;
+const DEBRIS_COLLECT_DIST=1.35;
   const stockEls={
     plank:document.getElementById('stockPlank'),
     plastic:document.getElementById('stockPlastic'),
@@ -363,9 +365,9 @@ const DEBRIS_DRIFT_MAX=0.26;
 
     function randomDebrisSpot(outerOnly){
     const minR=outerOnly?DEBRIS_RESPAWN_MIN_R:DEBRIS_MIN_R;
+      const maxR=outerOnly?DEBRIS_RESPAWN_MAX_R:DEBRIS_MAX_R;
     for(let i=0;i<40;i++){
-      const a=Math.random()*Math.PI*2;
-      const r=minR+Math.random()*(DEBRIS_MAX_R-minR);
+      const r=minR+Math.random()*(maxR-minR);
       const x=Math.cos(a)*r,z=Math.sin(a)*r;
       if(Math.abs(x)<RAFT_HALF+0.55&&Math.abs(z)<RAFT_HALF+0.55)continue;
       return {x:x,z:z};
@@ -421,6 +423,7 @@ const DEBRIS_DRIFT_MAX=0.26;
     updateStockHud();
     triggerPickupFeedback();
     showDebrisToast('收集到 '+DEBRIS_LABEL[d.type]+' +1');
+        while(debrisList.length<DEBRIS_TARGET)spawnOneDebris(true);
   }
 
   function collectDebrisByRef(d){
@@ -430,6 +433,27 @@ const DEBRIS_DRIFT_MAX=0.26;
     collectDebris(idx);
     return true;
   }
+    function canAutoCollectDebris(d){
+    const px=human.root.position.x;
+    const pz=human.root.position.z;
+
+    const outsideX=Math.abs(d.x)>RAFT_HALF+0.10;
+    const outsideZ=Math.abs(d.z)>RAFT_HALF+0.10;
+    if(!(outsideX||outsideZ))return false;
+
+    const nearEdgeX=Math.abs(px)>RAFT_HALF-0.75;
+    const nearEdgeZ=Math.abs(pz)>RAFT_HALF-0.75;
+    if(!(nearEdgeX||nearEdgeZ))return false;
+
+    const sameSideX=(px>0&&d.x>RAFT_HALF)||(px<0&&d.x<-RAFT_HALF);
+    const sameSideZ=(pz>0&&d.z>RAFT_HALF)||(pz<0&&d.z<-RAFT_HALF);
+    if(!(sameSideX||sameSideZ))return false;
+
+    const dx=px-d.x;
+    const dz=pz-d.z;
+    return dx*dx+dz*dz<DEBRIS_COLLECT_DIST*DEBRIS_COLLECT_DIST;
+  }
+
 
     function updateFloatingDebris(dt,t){
     for(let i=debrisList.length-1;i>=0;i--){
@@ -449,9 +473,7 @@ const DEBRIS_DRIFT_MAX=0.26;
           continue;
         }
 
-        const dx=human.root.position.x-d.x;
-        const dz=human.root.position.z-d.z;
-        if(dx*dx+dz*dz<DEBRIS_COLLECT_DIST*DEBRIS_COLLECT_DIST){
+        if(canAutoCollectDebris(d)){
           collectDebris(i);
           continue;
         }
@@ -463,8 +485,6 @@ const DEBRIS_DRIFT_MAX=0.26;
       d.obj.rotation.z=Math.cos(t*0.8+d.phase*1.3)*0.14;
       d.obj.rotation.y+=d.spin*dt;
     }
-
-    while(debrisList.length<DEBRIS_COUNT)spawnOneDebris(true);
   }
 
   spawnDebris();

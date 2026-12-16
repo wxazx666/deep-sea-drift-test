@@ -694,7 +694,8 @@ gl_FragColor=vec4(col,1.0);
 
   function setHookOrigin(){
     human.root.getWorldPosition(_hookPlayer);
-    _hookOrigin.set(_hookPlayer.x-Math.sin(camYaw)*0.45,_hookPlayer.y+1.15,_hookPlayer.z-Math.cos(camYaw)*0.45);
+  const fx=Math.sin(pstate.heading),fz=Math.cos(pstate.heading);
+_hookOrigin.set(_hookPlayer.x+fx*0.45,_hookPlayer.y+1.15,_hookPlayer.z+fz*0.45); 
   }
   function updateHookLine(from,to){
     const attr=hookLineGeo.attributes.position;
@@ -713,7 +714,7 @@ gl_FragColor=vec4(col,1.0);
     if(hook.mode!=='idle')return;
     setHookOrigin();
     hook.pos.copy(_hookOrigin);hook.prev.copy(_hookOrigin);
-    hook.dir.set(-Math.sin(camYaw),0,-Math.cos(camYaw)).normalize();
+    hook.dir.set(Math.sin(pstate.heading),0,Math.cos(pstate.heading)).normalize();
     hook.dist=0;hook.debris=null;hook.mode='flying';
     hookLine.visible=true;hookHead.visible=true;
     if(hookBtn)hookBtn.disabled=true;
